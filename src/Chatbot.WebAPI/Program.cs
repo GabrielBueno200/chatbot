@@ -7,7 +7,10 @@ using Chatbot.Infrastructure;
 using Chatbot.Infrastructure.Repositories;
 using Chatbot.Infrastructure.Services;
 using Chatbot.Infrastructure.Settings;
-using Chatbot.WebAPI.Services;
+using Microsoft.Extensions.Options;
+using RedisDebounceThrottle;
+using RedLockNet.SERedis;
+using RedLockNet.SERedis.Configuration;
 using StackExchange.Redis;
 
 MongoDbConfiguration.Configure();
@@ -35,10 +38,21 @@ builder.Services.AddScoped<IAIService, GroqAIService>();
 builder.Services.AddHttpClient<HttpMessageDispatcher>();
 builder.Services.AddScoped<IMessageDispatcher, HttpMessageDispatcher>();
 
-builder.Services.AddSingleton<IConversationDebouncer, RedisConversationDebouncer>();
-builder.Services.AddSingleton<ChannelDebounceScheduler>();
-builder.Services.AddSingleton<IDebounceScheduler>(sp => sp.GetRequiredService<ChannelDebounceScheduler>());
-builder.Services.AddHostedService<DebounceProcessorService>();
+builder.Services.AddSingleton<IDebounceThrottle>(sp =>
+{
+    var mux = sp.GetRequiredService<IConnectionMultiplexer>();
+    var settings = sp.GetRequiredService<IOptions<RedisSettings>>().Value;
+    var lockFactory = RedLockFactory.Create(new List<RedLockMultiplexer> { new(mux) });
+    return new DebounceThrottle(
+        mux.GetDatabase(),
+        lockFactory,
+        new DebounceThrottleSettings
+        {
+            RedisKeysPrefix = settings.RedisKeysPrefix,
+            RedLockExpiryTime = TimeSpan.FromSeconds(settings.RedLockExpirySeconds)
+        });
+});
+builder.Services.AddSingleton<IBatchScheduler, DebouncedBatchScheduler>();
 
 builder.Services.AddScoped<CreateConversationUseCase>();
 builder.Services.AddScoped<GetConversationUseCase>();
