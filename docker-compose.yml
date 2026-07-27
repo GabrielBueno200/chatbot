@@ -1,0 +1,49 @@
+services:
+  mongo:
+    image: mongo:7.0
+    container_name: chatbot-mongo
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - chatbot-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: chatbot-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - chatbot-network
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: chatbot-api
+    ports:
+      - "8080:8080"
+    environment:
+      - MongoDb__ConnectionString=mongodb://mongo:27017
+      - MongoDb__DatabaseName=chatbot
+      - Groq__ApiKey=${GROQ_API_KEY}
+      - Redis__ConnectionString=redis:6379
+      - MessageDispatcher__WebhookUrl=${DISPATCHER_WEBHOOK_URL:-http://host.docker.internal:5555/webhook}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - mongo
+      - redis
+    networks:
+      - chatbot-network
+
+volumes:
+  mongo-data:
+  redis-data:
+
+networks:
+  chatbot-network:
+    driver: bridge
