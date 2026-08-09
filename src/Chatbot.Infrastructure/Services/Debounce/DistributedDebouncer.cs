@@ -4,8 +4,7 @@ using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 
 /// <summary>
-/// In-house reproduction of the <c>DistributedDebounceThrottle</c> library's DebounceDispatcher
-/// algorithm. Coordinates debouncing across multiple app instances using three Redis keys per
+/// Coordinates debouncing across multiple app instances using three Redis keys per
 /// dispatch id (:init, :time, :lock) and a single-instance lock via SET NX PX.
 /// </summary>
 public class DistributedDebouncer
