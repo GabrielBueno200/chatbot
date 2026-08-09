@@ -9,4 +9,5 @@ public class Message
     public string Role { get; set; } = string.Empty;
     public MessageContent Contents { get; set; } = new();
     public DateTime CreatedAt { get; set; }
+    public bool Processed { get; set; }
 }

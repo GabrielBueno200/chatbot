@@ -6,8 +6,9 @@ using Chatbot.Domain.Repositories;
 using Chatbot.Infrastructure;
 using Chatbot.Infrastructure.Repositories;
 using Chatbot.Infrastructure.Services;
+using Chatbot.Infrastructure.Services.Debounce;
 using Chatbot.Infrastructure.Settings;
-using Chatbot.WebAPI.Services;
+using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
 MongoDbConfiguration.Configure();
@@ -35,10 +36,18 @@ builder.Services.AddScoped<IAIService, GroqAIService>();
 builder.Services.AddHttpClient<HttpMessageDispatcher>();
 builder.Services.AddScoped<IMessageDispatcher, HttpMessageDispatcher>();
 
-builder.Services.AddSingleton<IConversationDebouncer, RedisConversationDebouncer>();
-builder.Services.AddSingleton<ChannelDebounceScheduler>();
-builder.Services.AddSingleton<IDebounceScheduler>(sp => sp.GetRequiredService<ChannelDebounceScheduler>());
-builder.Services.AddHostedService<DebounceProcessorService>();
+builder.Services.AddSingleton(sp =>
+{
+    var mux = sp.GetRequiredService<IConnectionMultiplexer>();
+    var settings = sp.GetRequiredService<IOptions<RedisSettings>>().Value;
+    var logger = sp.GetRequiredService<ILogger<DistributedDebouncer>>();
+    return new DistributedDebouncer(
+        mux,
+        logger,
+        settings.RedisKeysPrefix,
+        TimeSpan.FromSeconds(settings.RedLockExpirySeconds));
+});
+builder.Services.AddSingleton<IBatchScheduler, DebouncedBatchScheduler>();
 
 builder.Services.AddScoped<CreateConversationUseCase>();
 builder.Services.AddScoped<GetConversationUseCase>();
